@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ימשיך כבודו</title>
+<meta name="description" content="משחק מסירות מצחיק לחברים: כל אחד ממשיך סיפור או ציור, ורואה רק את הסוף של מה שהקודם עשה. בסוף חושפים הכל.">
+<meta name="theme-color" content="#ffd23f">
+<meta property="og:title" content="ימשיך כבודו">
+<meta property="og:description" content="כל אחד ממשיך מאיפה שהקודם עצר, ורואה רק את הקצה. בסוף חושפים הכל.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playpen+Sans+Hebrew:wght@400;600&family=Rubik+Doodle+Shadow&family=Rubik:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="bar" id="bar" hidden>
+  <span class="bar-logo">ימשיך כבודו</span>
+  <span class="chip" id="bar-code"></span>
+  <span class="chip timer" id="bar-timer" hidden></span>
+  <span class="chip net" id="net" hidden>מתחבר מחדש...</span>
+  <button class="link" id="bar-leave" type="button">יציאה</button>
+</header>
+
+<main>
+
+<!-- ============ מסך פתיחה ============ -->
+<section class="view" id="v-home">
+  <div class="hero">
+    <div class="hero-text">
+      <h1 class="logo">ימשיך<br>כבודו</h1>
+      <p class="tagline">כל אחד ממשיך מאיפה שהקודם עצר, ורואה רק את הקצה שלו. בסוף חושפים הכל, וצוחקים.</p>
+    </div>
+    <div class="mascot" data-mascot></div>
+  </div>
+
+  <div class="home-grid">
+    <form class="card entry" id="f-home" autocomplete="off">
+      <label for="nm">איך קוראים לכם?</label>
+      <input class="field" id="nm" maxlength="16" placeholder="שם או כינוי" enterkeyhint="go">
+      <button class="btn primary wide" id="b-create" type="button">פותחים חדר חדש</button>
+      <div class="or"><span>או מצטרפים לחברים</span></div>
+      <div class="join-row">
+        <input class="field code-in" id="jc" inputmode="numeric" maxlength="6" placeholder="קוד חדר" aria-label="קוד חדר" dir="ltr">
+        <button class="btn blue" id="b-join" type="submit">הצטרפות</button>
+      </div>
+      <p class="err" id="home-err" role="alert"></p>
+    </form>
+
+    <div class="modes">
+      <article class="mode-card">
+        <h2>משחק מילים</h2>
+        <p>כל אחד כותב קטע. הבא בתור רואה רק את שלוש המילים האחרונות וממשיך משם.</p>
+        <div class="demo-words" aria-hidden="true">
+          <p><span class="blur">פעם אחת היה חתול</span> שידע לנהוג באוטובוס</p>
+          <p><span class="blur">שידע לנהוג באוטובוס, אבל רק</span> בימי שלישי בבוקר</p>
+          <p class="ell">...</p>
+        </div>
+      </article>
+      <article class="mode-card">
+        <h2>משחק ציור</h2>
+        <p>כל אחד מצייר חלק. הבא רואה רק את הפס התחתון וממשיך את הקווים. בסוף, יצור אחד מחובר.</p>
+        <svg class="demo-draw" viewBox="0 0 240 150" aria-hidden="true">
+          <g fill="none" stroke="#1d1a16" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M40 40 L48 14 L60 32 M100 32 L112 14 L120 40" />
+            <circle cx="80" cy="46" r="26" fill="#ffd9ae"/>
+            <circle cx="71" cy="42" r="3" fill="#1d1a16"/><circle cx="89" cy="42" r="3" fill="#1d1a16"/>
+            <path d="M74 56 Q80 61 86 56"/>
+            <rect x="58" y="72" width="44" height="40" rx="6" fill="#9fc3ff"/>
+            <circle cx="80" cy="86" r="4" fill="#ff4632"/><circle cx="80" cy="100" r="4" fill="#ffc400"/>
+            <path d="M58 82 L40 96 M102 82 L122 70"/>
+            <path d="M70 112 L66 136 L56 142 M66 136 L70 144 M90 112 L94 136 L104 142 M94 136 L90 144"/>
+          </g>
+          <g stroke-width="2" stroke-dasharray="6 5"><path d="M8 70 H232" stroke="#2a4bd7"/><path d="M8 110 H232" stroke="#ff4632"/></g>
+          <g font-family="Rubik, sans-serif" font-size="13" font-weight="700" fill="#1d1a16" direction="rtl" text-anchor="start">
+            <text x="230" y="40">שחקן 1</text><text x="230" y="94">שחקן 2</text><text x="230" y="134">שחקן 3</text>
+          </g>
+        </svg>
+      </article>
+    </div>
+  </div>
+
+  <section class="how">
+    <h2>איך משחקים?</h2>
+    <ol class="steps">
+      <li><b>פותחים חדר</b> ושולחים לחברים את הקוד. כל אחד נכנס מהטלפון שלו, בלי הרשמה.</li>
+      <li><b>כולם מתחילים יחד.</b> כל אחד פותח סיפור או ציור, ואז מעבירים: כל סבב אתם ממשיכים יצירה של מישהו אחר.</li>
+      <li><b>רואים רק את הקצה:</b> שלוש מילים אחרונות, או הפס התחתון של הציור. אין לכם מושג מה היה לפני.</li>
+      <li><b>חושפים הכל</b> בסוף, קוראים בקול ומנסים לא ליפול מהכיסא.</li>
+    </ol>
+    <p class="foot">לפחות 2 שחקנים, עד 12. בלי הרשמה ובלי פרסומות.</p>
+  </section>
+</section>
+
+<!-- ============ לובי ============ -->
+<section class="view narrow" id="v-lobby" hidden>
+  <div class="card code-card">
+    <p class="label">קוד החדר</p>
+    <p class="code" id="l-code" dir="ltr"></p>
+    <div class="share-row">
+      <button class="btn small" id="l-copy" type="button">העתקת קישור</button>
+      <a class="btn small green" id="l-wa" href="#" target="_blank" rel="noopener">שליחה בווטסאפ</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="h"><span id="l-count"></span></h2>
+    <ul class="players" id="l-players"></ul>
+  </div>
+
+  <div class="card settings" id="l-settings">
+    <h2 class="h">הגדרות <small id="l-hostnote"></small></h2>
+    <div class="mode-pick" role="group" aria-label="סוג משחק">
+      <button class="mode-opt" type="button" data-mode="words" id="m-words">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 10 h32 a4 4 0 0 1 4 4 v16 a4 4 0 0 1 -4 4 h-18 l-9 8 v-8 h-5 a4 4 0 0 1 -4 -4 v-16 a4 4 0 0 1 4 -4z" fill="#fff" stroke="#1d1a16" stroke-width="3" stroke-linejoin="round"/><path d="M13 19 h22 M13 26 h14" stroke="#1d1a16" stroke-width="3" stroke-linecap="round"/></svg>
+        <span><b>מילים</b><small>ממשיכים סיפור משלוש מילים</small></span>
+      </button>
+      <button class="mode-opt" type="button" data-mode="draw" id="m-draw">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 6 l12 12 l-24 24 h-12 v-12z" fill="#ffc400" stroke="#1d1a16" stroke-width="3" stroke-linejoin="round"/><path d="M26 10 l12 12" stroke="#1d1a16" stroke-width="3"/><path d="M6 30 l12 12" stroke="#1d1a16" stroke-width="3"/></svg>
+        <span><b>ציור</b><small>ממשיכים ציור מהפס התחתון</small></span>
+      </button>
+    </div>
+    <div class="set-row">
+      <label for="s-rounds">כמה סבבים</label>
+      <select class="field" id="s-rounds"></select>
+    </div>
+    <div class="set-row">
+      <label for="s-timer">זמן לכל תור</label>
+      <select class="field" id="s-timer">
+        <option value="0">בלי טיימר</option>
+        <option value="30">30 שניות</option>
+        <option value="45">45 שניות</option>
+        <option value="60">דקה</option>
+        <option value="90">דקה וחצי</option>
+        <option value="120">2 דקות</option>
+        <option value="180">3 דקות</option>
+      </select>
+    </div>
+  </div>
+
+  <button class="btn primary wide big" id="l-start" type="button">מתחילים!</button>
+  <p class="center muted" id="l-wait">מחכים שהמארח יתחיל את המשחק...</p>
+</section>
+
+<!-- ============ תור: מילים ============ -->
+<section class="view narrow" id="v-words" hidden>
+  <div class="turn-head"><span class="chip" id="w-round"></span><span class="dots" id="w-dots"></span></div>
+  <p class="hint" id="w-hint"></p>
+
+  <div class="prev" id="w-prev">
+    <div class="prev-face" data-mascot></div>
+    <div class="bubble">
+      <p class="label">הקטע הקודם נגמר ב:</p>
+      <p class="tail" id="w-tail"></p>
+    </div>
+  </div>
+  <div class="card start" id="w-start">
+    <p class="start-title" id="w-start-title">אתם פותחים סיפור!</p>
+    <button class="btn small" id="w-opener" type="button">אין רעיון? תנו לי פתיח</button>
+  </div>
+
+  <textarea class="field story-in" id="w-text" maxlength="500" rows="5" placeholder="ממשיכים מכאן..." aria-label="הקטע שלכם"></textarea>
+  <div class="meta">
+    <span id="w-count"></span>
+    <span id="w-nextwrap">הבא יראה רק: <b id="w-next"></b></span>
+  </div>
+  <button class="btn primary wide big" id="w-send" type="button">ימשיך כבודו!</button>
+</section>
+
+<!-- ============ תור: ציור ============ -->
+<section class="view" id="v-draw" hidden>
+  <div class="narrow">
+    <div class="turn-head"><span class="chip" id="d-round"></span><span class="dots" id="d-dots"></span></div>
+    <p class="hint" id="d-hint"></p>
+  </div>
+  <div class="pad-wrap" id="d-wrap">
+    <canvas id="d-canvas" aria-label="לוח ציור"></canvas>
+    <div class="strip top" id="d-top"><span id="d-top-label">מכאן ממשיכים</span></div>
+    <div class="strip bottom" id="d-bottom"><span>רק הפס הזה עובר הלאה</span></div>
+  </div>
+  <div class="narrow">
+    <div class="tools" id="d-tools">
+      <div class="swatches" id="d-colors" role="group" aria-label="צבע"></div>
+      <div class="tool-row">
+        <div class="sizes" id="d-sizes" role="group" aria-label="עובי"></div>
+        <button class="tool" id="d-eraser" type="button" aria-pressed="false" title="מחק" aria-label="מחק">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16 l9 -9 l7 7 l-6 6 h-6z" fill="#ffb3c7" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 11 l7 7" stroke="currentColor" stroke-width="2"/><path d="M13 20 h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <button class="tool" id="d-undo" type="button" title="ביטול" aria-label="ביטול הקו האחרון">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4 l5 5 l-5 5"/><path d="M20 9 h-10 a6 6 0 0 0 0 12 h3"/></g></svg>
+        </button>
+        <button class="tool" id="d-clear" type="button" title="ניקוי" aria-label="ניקוי הלוח">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7 h14 M10 7 v-3 h4 v3 M7 7 l1 13 h8 l1 -13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </div>
+    <button class="btn primary wide big" id="d-send" type="button">ימשיך כבודו!</button>
+  </div>
+</section>
+
+<!-- ============ המתנה ============ -->
+<section class="view narrow" id="v-wait" hidden>
+  <div class="wait-face" data-mascot></div>
+  <h2 class="wait-title" id="wt-title">נשלח!</h2>
+  <p class="wait-line" id="wt-line"></p>
+  <div class="card">
+    <p class="h" id="wt-status"></p>
+    <ul class="players compact" id="wt-players"></ul>
+    <button class="btn small" id="wt-skip" type="button" hidden>לדלג על מי שעוד לא סיים</button>
+  </div>
+</section>
+
+<!-- ============ חשיפה ============ -->
+<section class="view" id="v-reveal" hidden>
+  <div class="reveal-head">
+    <h2 class="logo small">הנה מה שיצא!</h2>
+    <p class="muted" id="r-sub"></p>
+    <button class="btn small" id="r-all" type="button">חושפים הכל</button>
+  </div>
+  <div id="r-list"></div>
+  <div class="reveal-foot">
+    <button class="btn primary big" id="r-again" type="button">עוד סיבוב!</button>
+    <p class="muted center" id="r-guest">המארח יכול לפתוח סיבוב נוסף עם אותה חבורה.</p>
+  </div>
+  <div class="banner" id="newround" hidden>
+    <span>המארח פתח סיבוב חדש!</span>
+    <button class="btn small blue" id="r-tolobby" type="button">ללובי</button>
+  </div>
+</section>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="modal" id="modal" hidden>
+  <div class="card modal-box" role="dialog" aria-modal="true" aria-labelledby="m-text">
+    <p id="m-text"></p>
+    <div class="share-row">
+      <button class="btn primary small" id="m-ok" type="button">כן</button>
+      <button class="btn small" id="m-cancel" type="button">ביטול</button>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" hidden>
+  <div class="lb-bar">
+    <a class="btn small" id="lb-save" href="#" download="yamshich-kvodo.png">שמירת תמונה</a>
+    <button class="btn small" id="lb-close" type="button">סגירה</button>
+  </div>
+  <div class="lb-img"><img id="lb-img" alt="הציור המלא"></div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
