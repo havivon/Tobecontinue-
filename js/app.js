@@ -30,6 +30,10 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
     sending: false,
     stayInReveal: false,
     settingsAt: 0,
+    staging: false,
+    passing: false,
+    lobbyIds: null,
+    seen: {},
   };
 
   // ------------------------------------------------------------ basics
@@ -67,6 +71,84 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
       $('m-ok').onclick = () => done(true);
       $('m-cancel').onclick = () => done(false);
     });
+  }
+
+  // ------------------------------------------------------------ transitions
+
+  const REDUCED = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function restartAnim(el) {
+    if (!el) return;
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+  }
+
+  // מחליף תוכן רק כשהוא באמת השתנה, כדי שאנימציות לא ירוצו מחדש בכל עדכון מהשרת
+  function setHTML(el, html) {
+    if (el.__html === html) return;
+    el.__html = html;
+    el.innerHTML = html;
+  }
+
+  // מסך מעבר על כל המסך: ספירה לאחור, "סבב 2", או מסך הקטיפה של החשיפה.
+  // atCover רץ כשהמסך מכוסה (שם מחליפים את התצוגה מתחת), atOpen כשהוא מתחיל להיפתח.
+  async function stage(kind, { big = '', sub = '', steps = null } = {}, atCover, atOpen) {
+    if (REDUCED) { atCover?.(); atOpen?.(); return; }
+    const el = $('stage');
+    G.staging = true;
+    try {
+      el.className = 'stage ' + kind;
+      $('stage-big').textContent = steps ? steps[0] : big;
+      $('stage-sub').textContent = sub;
+      el.hidden = false;
+      void el.offsetWidth;
+      el.classList.add('in');
+      await sleep(kind === 'reveal' ? 560 : 280);
+      atCover?.();
+      if (steps) {
+        await sleep(380);
+        for (let i = 1; i < steps.length; i++) {
+          $('stage-big').textContent = steps[i];
+          restartAnim($('stage-big'));
+          await sleep(i === steps.length - 1 ? 620 : 380);
+        }
+      } else {
+        await sleep(kind === 'reveal' ? 1150 : 850);
+      }
+      el.classList.add('out');
+      atOpen?.();
+      await sleep(kind === 'reveal' ? 800 : 400);
+    } finally {
+      el.hidden = true;
+      el.className = 'stage';
+      G.staging = false;
+    }
+    poll();
+  }
+
+  // הדף "עף" שמאלה, לשחקן הבא
+  async function passPaper(el) {
+    if (REDUCED || !el?.animate) return null;
+    const a = el.animate([
+      { transform: 'none' },
+      { transform: 'translateX(24px) rotate(3deg)', offset: 0.2 },
+      { transform: 'translateX(-125vw) rotate(-16deg)' },
+    ], { duration: 560, easing: 'cubic-bezier(.5, 0, .75, .25)', fill: 'forwards' });
+    try { await a.finished; } catch { /* cancelled */ }
+    return a;
+  }
+
+  function confetti() {
+    if (REDUCED) return;
+    const cols = ['#ff4632', '#2a4bd7', '#12a150', '#ffc400', '#e8368f', '#00a6c7', '#ff8a00'];
+    const r = Math.random;
+    $('confetti').innerHTML = Array.from({ length: 80 }, () =>
+      `<i style="left:${(r() * 100).toFixed(1)}%;background:${pick(cols)};--dx:${((r() - 0.5) * 40).toFixed(1)}vw;` +
+      `--rot:${Math.round(r() * 1080 - 540)}deg;--d:${(r() * 0.5).toFixed(2)}s;--t:${(2.2 + r() * 1.6).toFixed(2)}s;--w:${6 + Math.round(r() * 7)}px"></i>`).join('');
+    clearTimeout(confetti.t);
+    confetti.t = setTimeout(() => { $('confetti').innerHTML = ''; }, 4600);
   }
 
   const sess = () => ({ p_code: G.session.code, p_token: G.session.token });
@@ -112,6 +194,7 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
   document.addEventListener('visibilitychange', () => { if (!document.hidden && G.session) poll(); });
 
   async function onState() {
+    if (G.staging || G.passing) return; // מסך מעבר באמצע: הסקר הבא ימשיך מכאן
     const room = G.st.room;
     $('bar-code').textContent = 'חדר ' + room.code;
     if (room.status === 'lobby') {
@@ -171,7 +254,7 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
   function leaveLocal(msg) {
     clearTimeout(G.pollT);
     store.del('yk.session');
-    G.session = null; G.st = null; G.turnKey = ''; G.resultsGame = 0; G.stayInReveal = false;
+    G.session = null; G.st = null; G.turnKey = ''; G.resultsGame = 0; G.stayInReveal = false; G.lobbyIds = null;
     if (G.pad) { G.pad.destroy(); G.pad = null; }
     history.replaceState(null, '', location.pathname);
     $('bar-timer').hidden = true;
@@ -200,9 +283,14 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
   function renderLobby() {
     const room = G.st.room, m = me(), players = G.st.players;
     const n = players.length;
-    $('l-code').textContent = room.code;
+    if ($('l-code').dataset.code !== room.code) {
+      $('l-code').dataset.code = room.code;
+      $('l-code').innerHTML = [...room.code].map((d, i) => `<span style="--i:${i}">${esc(d)}</span>`).join('');
+    }
     $('l-count').textContent = n === 1 ? 'רק אתם בינתיים' : `${n} שחקנים בחדר`;
-    $('l-players').innerHTML = players.map((p) => playerLi(p)).join('');
+    const prev = G.lobbyIds;
+    setHTML($('l-players'), players.map((p) => playerLi(p, prev && !prev.has(p.id) ? 'new' : '')).join(''));
+    G.lobbyIds = new Set(players.map((p) => p.id));
     const link = roomLink(room.code);
     $('l-wa').href = 'https://wa.me/?text=' + encodeURIComponent(`בואו לשחק "ימשיך כבודו"! קוד החדר: ${room.code}\n${link}`);
 
@@ -273,10 +361,23 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
       if (!pr) return;
       const wasTyping = (G.view === 'words' && $('w-text').value.trim()) || (G.view === 'draw' && G.pad?.strokes.length);
       if (G.turnKey && wasTyping && !G.prompt?.submitted) toast('הזמן עבר, והתור עבר הלאה.');
+      const animate = G.view !== 'home'; // חוזרים לחדר אחרי רענון? בלי מסך מעבר
       G.prompt = pr;
       G.turnKey = pr.game_no + ':' + pr.round;
-      if (pr.submitted) { renderWait(); show('wait'); }
-      else openTurn(room);
+      if (pr.submitted) { renderWait(); show('wait'); return; }
+      if (!animate) { openTurn(room); return; }
+      const draw = room.mode === 'draw';
+      const atCover = () => { if (G.session) openTurn(room, true); };
+      const atOpen = () => { if (G.session) enterTurn(room); };
+      if (pr.round === 0) {
+        stage('count', { steps: ['3', '2', '1', 'יאללה!'], sub: draw ? 'כל אחד מתחיל ציור משלו' : 'כל אחד פותח סיפור משלו' }, atCover, atOpen);
+      } else {
+        const last = pr.round >= room.total_rounds - 1;
+        const sub = last
+          ? (draw ? 'מסיימים את הציור. תנו לו רגליים!' : 'סוגרים את הסיפור. תנו לו סוף!')
+          : `מתוך ${room.total_rounds}. קיבלתם ${draw ? 'ציור' : 'סיפור'} של מישהו אחר.`;
+        stage('round', { big: last ? 'סבב אחרון!' : `סבב ${pr.round + 1}`, sub }, atCover, atOpen);
+      }
       return;
     }
     if (m.done || G.prompt?.submitted) {
@@ -288,17 +389,38 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
     }
   }
 
-  function openTurn(room) {
+  function openTurn(room, staged) {
     G.autoKey = '';
     if (room.mode === 'draw') { show('draw'); renderDraw(room); }
     else { renderWords(room); show('words'); $('w-text').focus({ preventScroll: true }); }
     updateDots();
+    if (!staged) enterTurn(room);
+  }
+
+  // הדף נכנס מימין, ובמשחק מילים שלוש המילים מופיעות אחת אחת
+  function enterTurn(room) {
+    if (room.mode === 'draw') { restartAnim($('d-wrap')); return; }
+    restartAnim($('w-paper'));
+    const t = G.prompt?.tail;
+    $('w-tail').innerHTML = t
+      ? '<span class="w" style="--k:0">...</span>' + t.split(' ').map((x, k) => `<span class="w" style="--k:${k + 1}">${esc(x)}</span>`).join(' ')
+      : '';
+  }
+
+  // מי סיים עכשיו (מאז העדכון הקודם באותו סבב), בשביל אנימציית ה"סיים"
+  function freshDone(tag) {
+    const key = G.turnKey;
+    const ids = new Set(seated().filter((p) => p.done).map((p) => p.id));
+    const prev = G.seen[tag]?.key === key ? G.seen[tag].ids : null;
+    G.seen[tag] = { key, ids };
+    return (p) => !!prev && ids.has(p.id) && !prev.has(p.id);
   }
 
   function updateDots() {
-    const html = seated().map((p) => `<i class="${p.done ? 'on' : ''}" title="${esc(p.name)}"></i>`).join('');
-    $('w-dots').innerHTML = html;
-    $('d-dots').innerHTML = html;
+    const isNew = freshDone('dots');
+    const html = seated().map((p) => `<i class="${p.done ? 'on' : ''}${isNew(p) ? ' just' : ''}" title="${esc(p.name)}"></i>`).join('');
+    setHTML($('w-dots'), html);
+    setHTML($('d-dots'), html);
   }
 
   const draftKey = () => `${G.session.code}:${G.turnKey}`;
@@ -312,7 +434,7 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
     $('w-prev').hidden = fresh;
     $('w-start').hidden = !fresh;
     $('w-start-title').textContent = pr.round === 0 ? 'אתם פותחים סיפור!' : 'הקודם דילג, אז מתחילים מחדש!';
-    $('w-tail').textContent = fresh ? '' : '...' + pr.tail;
+    $('w-tail').textContent = '';
     $('w-nextwrap').hidden = pos === 'last';
     const d = store.get('yk.draft');
     $('w-text').value = d?.key === draftKey() && typeof d.text === 'string' ? d.text : '';
@@ -338,15 +460,24 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
       await rpc('yk_submit', { ...sess(), p_content: text, p_tail: null });
       G.prompt.submitted = true;
       store.del('yk.draft');
-      renderWait();
-      show('wait');
-      poll();
+      await handOff($('w-paper'));
     } catch (e) {
       toast(e.message);
       $('w-send').disabled = false;
     } finally {
       G.sending = false;
     }
+  }
+
+  // נשלח: הדף עף לשחקן הבא, ואז מסך ההמתנה
+  async function handOff(paper) {
+    G.passing = true;
+    let anim = null;
+    try { anim = await passPaper(paper); } finally { G.passing = false; }
+    renderWait();
+    show('wait');
+    anim?.cancel();
+    poll();
   }
 
   // ---- draw
@@ -396,9 +527,7 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
       await rpc('yk_submit', { ...sess(), p_content: JSON.stringify(strokes), p_tail: JSON.stringify(tailOf(strokes)) });
       G.prompt.submitted = true;
       store.del('yk.draft');
-      renderWait();
-      show('wait');
-      poll();
+      await handOff($('d-wrap'));
     } catch (e) {
       toast(e.message);
     } finally {
@@ -444,7 +573,9 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
     $('wt-status').textContent = pending.length
       ? `מחכים ל${pending.length === 1 ? '' : '-' + pending.length + ' '}${pending.length === 1 ? pending[0].name : 'שחקנים'}...`
       : 'כולם סיימו! עוד רגע...';
-    $('wt-players').innerHTML = list.map((p) => playerLi(p, p.done ? 'done' : '').replace('</li>', `<span class="st">${p.done ? 'סיים' : 'עובד...'}</span></li>`)).join('');
+    const isNew = freshDone('wait');
+    setHTML($('wt-players'), list.map((p) => playerLi(p, p.done ? 'done' + (isNew(p) ? ' just' : '') : '')
+      .replace('</li>', `<span class="st">${p.done ? 'סיים' : 'עובד...'}</span></li>`)).join(''));
     const age = (serverNow() - Date.parse(room.round_started_at)) / 1000;
     const limit = (room.timer || 180) + 20;
     const m = me();
@@ -468,20 +599,33 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
       G.images = {};
       if (G.pad) { G.pad.destroy(); G.pad = null; }
       store.del('yk.draft');
-      renderReveal();
-      show('reveal');
-      G.stayInReveal = true;
-    } else if (G.view !== 'reveal') {
-      renderReveal();
+      const atCover = () => {
+        if (!G.session) return;
+        $('r-list').innerHTML = '';
+        show('reveal');
+        G.stayInReveal = true;
+        hostButtons();
+      };
+      const atOpen = () => { if (G.session) { renderReveal(true); confetti(); } };
+      if (G.view === 'home') { atCover(); atOpen(); }
+      else stage('reveal', { big: 'ו... הנה מה שיצא!', sub: res.mode === 'draw' ? 'כל הציורים, מחוברים' : 'כל הסיפורים, מההתחלה' }, atCover, atOpen);
+      return;
+    }
+    if (G.view !== 'reveal') {
+      renderReveal(true);
       show('reveal');
       G.stayInReveal = true;
     }
+    hostButtons();
+  }
+
+  function hostButtons() {
     const host = !!me()?.host;
     $('r-again').hidden = !host;
     $('r-guest').hidden = host;
   }
 
-  function renderReveal() {
+  function renderReveal(enter) {
     const res = G.results;
     const chains = res.chains || [];
     $('r-sub').textContent = res.mode === 'draw'
@@ -490,11 +634,11 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
     for (const c of chains) if (!G.shown[c.chain]) G.shown[c.chain] = 1;
     if (res.mode === 'draw') {
       $('r-list').className = 'gallery';
-      $('r-list').innerHTML = chains.map((c, i) => artCard(c, i)).join('');
+      $('r-list').innerHTML = chains.map((c, i) => artCard(c, i, enter)).join('');
       chains.forEach((c) => paintArt(c));
     } else {
       $('r-list').className = 'stories';
-      $('r-list').innerHTML = chains.map((c, i) => storyCard(c, i)).join('');
+      $('r-list').innerHTML = chains.map((c, i) => storyCard(c, i, enter ? 0 : Infinity, enter)).join('');
     }
     updateAllBtn();
   }
@@ -504,21 +648,30 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
     $('r-all').hidden = chains.every((c) => G.shown[c.chain] >= c.entries.length);
   }
 
-  function storyCard(c, i) {
+  // fresh: מאיזה קטע להתחיל אנימציית "הקלדה" (קטעים שנחשפו עכשיו). enter: הכרטיס נכנס בפעם הראשונה
+  function storyCard(c, i, fresh = Infinity, enter = false) {
     const total = c.entries.length;
     const shown = Math.min(G.shown[c.chain], total);
-    const segs = c.entries.slice(0, shown).map((e, k) => {
+    const visible = c.entries.slice(0, shown);
+    const count = visible.slice(Math.min(fresh, shown)).reduce((n, e) => n + (e.skipped ? 1 : e.content.split(' ').length), 0);
+    const step = Math.max(22, Math.min(70, Math.round(1600 / Math.max(count, 1))));
+    let k = 0;
+    const segs = visible.map((e, idx) => {
+      const isFresh = idx >= fresh;
+      const cls = isFresh ? ' fresh' : '';
       const style = `--pc:${COLORS[e.color % COLORS.length]}`;
-      if (e.skipped) return `<span class="seg skip" style="${style}">(התור של ${esc(e.player)} עבר הלאה)</span>`;
+      if (e.skipped) return `<span class="seg skip${cls}" style="${style};--k:${isFresh ? k++ : 0}">(התור של ${esc(e.player)} עבר הלאה)</span>`;
       const w = e.content.split(' ');
-      const cut = k === total - 1 ? w.length : Math.max(w.length - 3, 0);
-      const head = w.slice(0, cut).join(' '), tail = w.slice(cut).join(' ');
-      return `<span class="seg" style="${style}"><b class="who">${esc(e.player)}</b>${esc(head)}${head && tail ? ' ' : ''}${tail ? `<mark>${esc(tail)}</mark>` : ''}</span>`;
+      const cut = idx === total - 1 ? w.length : Math.max(w.length - 3, 0);
+      const k0 = k;
+      const wrap = (arr) => arr.map((x) => (isFresh ? `<span class="w" style="--k:${k++}">${esc(x)}</span>` : esc(x))).join(' ');
+      const head = wrap(w.slice(0, cut)), tail = wrap(w.slice(cut));
+      return `<span class="seg${cls}" style="${style};--k:${isFresh ? k0 : 0}"><b class="who">${esc(e.player)}</b>${head}${head && tail ? ' ' : ''}${tail ? `<mark>${tail}</mark>` : ''}</span>`;
     }).join(' ');
     const more = shown < total;
-    return `<article class="card story" data-chain="${c.chain}">
+    return `<article class="card story${enter ? ' enter' : ''}" data-chain="${c.chain}" style="--i:${i}">
       <h3>סיפור ${i + 1} <small>נפתח על ידי ${esc(c.entries[0]?.player)} · ${total} קטעים</small></h3>
-      <p class="story-text">${segs}</p>
+      <p class="story-text" style="--step:${step}ms;--base:${enter ? i * 110 + 350 : 0}ms">${segs}</p>
       <div class="share-row">
         ${more ? `<button class="btn primary small" type="button" data-act="more">ימשיך כבודו (${shown}/${total})</button><button class="btn small" type="button" data-act="all">הכל</button>` : ''}
         <button class="btn small" type="button" data-act="copy">העתקת הסיפור</button>
@@ -540,11 +693,11 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
     return G.images[c.chain];
   }
 
-  function artCard(c, i) {
+  function artCard(c, i, enter = false) {
     const shown = Math.min(G.shown[c.chain], c.entries.length);
     const more = shown < c.entries.length;
     const names = c.entries.slice(0, shown).map((e) => `<b class="who" style="--pc:${COLORS[e.color % COLORS.length]}">${esc(e.player)}${e.skipped ? ' (דילג)' : ''}</b>`).join('');
-    return `<figure class="card art" data-chain="${c.chain}">
+    return `<figure class="card art${enter ? ' enter' : ''}" data-chain="${c.chain}" style="--i:${i}">
       <h3>ציור ${i + 1}</h3>
       <div class="art-win" data-act="zoom"><img alt="ציור ${i + 1}"><div class="cut" ${more ? '' : 'hidden'}></div></div>
       <figcaption class="names">${names}</figcaption>
@@ -554,26 +707,41 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
     </figure>`;
   }
 
-  // מציג רק את החלק העליון של הציור, עד הקטע האחרון שנחשף
-  function paintArt(c) {
+  // גובה החלק הגלוי של ציור, עד הקטע האחרון שנחשף (ביחידות של הלוח)
+  function visibleH(c, shown) {
+    const n = c.entries.slice(0, shown).filter((e) => !e.skipped).length;
+    return n ? H + (n - 1) * (H - S) : H;
+  }
+
+  // מציג רק את החלק העליון של הציור. from: הגובה הקודם, כדי "לגלול" את הציור למטה כמו מגילה
+  function paintArt(c, from) {
     const el = document.querySelector(`.art[data-chain="${c.chain}"]`);
     if (!el) return;
     const img = combined(c);
-    const shown = Math.min(G.shown[c.chain], c.entries.length);
-    const liveShown = c.entries.slice(0, shown).filter((e) => !e.skipped).length;
-    const visible = liveShown ? H + (liveShown - 1) * (H - S) : H - S;
+    const vis = Math.min(visibleH(c, G.shown[c.chain]), img.totalH);
+    const win = el.querySelector('.art-win');
     el.querySelector('img').src = img.url;
-    el.querySelector('.art-win').style.aspectRatio = `600 / ${Math.min(visible, img.totalH)}`;
+    win.style.aspectRatio = `600 / ${vis}`;
+    if (from && from < vis && !REDUCED && win.animate) {
+      const w = win.offsetWidth;
+      win.animate([{ height: `${(w * from) / 600}px` }, { height: `${(w * vis) / 600}px` }],
+        { duration: 800, easing: 'cubic-bezier(.3, .7, .2, 1)' });
+    }
   }
 
-  function rerenderChain(chainNo) {
+  // before: כמה קטעים היו גלויים קודם, כדי להנפיש רק את מה שנחשף עכשיו
+  function rerenderChain(chainNo, before) {
     const chains = G.results.chains;
     const i = chains.findIndex((c) => c.chain === chainNo);
     const c = chains[i];
     const old = document.querySelector(`[data-chain="${chainNo}"]`);
     if (!old) return;
-    old.outerHTML = G.results.mode === 'draw' ? artCard(c, i) : storyCard(c, i);
-    if (G.results.mode === 'draw') paintArt(c);
+    if (G.results.mode === 'draw') {
+      old.outerHTML = artCard(c, i);
+      paintArt(c, visibleH(c, before));
+    } else {
+      old.outerHTML = storyCard(c, i, before);
+    }
     updateAllBtn();
   }
 
@@ -587,15 +755,17 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
     const c = chains[i];
     const act = btn.dataset.act;
     if (act === 'more' || act === 'all') {
-      G.shown[chainNo] = act === 'all' ? c.entries.length : G.shown[chainNo] + 1;
-      rerenderChain(chainNo);
+      const before = G.shown[chainNo];
+      G.shown[chainNo] = act === 'all' ? c.entries.length : before + 1;
+      rerenderChain(chainNo, before);
       document.querySelector(`[data-chain="${chainNo}"] [data-act="more"]`)?.focus({ preventScroll: true });
     } else if (act === 'copy') {
       copyText(storyText(c, i), 'הסיפור הועתק. עכשיו להדביק בקבוצה!');
     } else if (act === 'zoom') {
       if (G.shown[chainNo] < c.entries.length) {
+        const before = G.shown[chainNo];
         G.shown[chainNo] = c.entries.length;
-        rerenderChain(chainNo);
+        rerenderChain(chainNo, before);
       }
       const img = combined(c);
       $('lb-img').src = img.url;
@@ -672,8 +842,12 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
 
     $('r-list').addEventListener('click', onRevealClick);
     $('r-all').addEventListener('click', () => {
-      for (const c of G.results.chains) G.shown[c.chain] = c.entries.length;
-      renderReveal();
+      for (const c of G.results.chains) {
+        const before = G.shown[c.chain];
+        if (before >= c.entries.length) continue;
+        G.shown[c.chain] = c.entries.length;
+        rerenderChain(c.chain, before);
+      }
     });
     $('r-again').addEventListener('click', playAgain);
     $('r-tolobby').addEventListener('click', () => {
@@ -692,7 +866,8 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
 
   function init() {
     for (const el of document.querySelectorAll('[data-mascot]')) el.innerHTML = MASCOT;
-    for (const el of document.querySelectorAll('.prev-face svg, .wait-face svg')) el.setAttribute('aria-hidden', 'true');
+    for (const el of document.querySelectorAll('.prev-face svg, .wait-face svg, .stage-face svg')) el.setAttribute('aria-hidden', 'true');
+    $('d-wrap').style.setProperty('--strip', `${(S / H) * 100}%`);
     $('nm').value = store.get('yk.name') || '';
     const fromUrl = (new URLSearchParams(location.search).get('r') || location.hash.slice(1)).replace(/\D/g, '').slice(0, 6);
     if (fromUrl) $('jc').value = fromUrl;

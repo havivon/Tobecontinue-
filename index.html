@@ -30,7 +30,7 @@
 <section class="view" id="v-home">
   <div class="hero">
     <div class="hero-text">
-      <h1 class="logo">ימשיך<br>כבודו</h1>
+      <h1 class="logo"><span>ימשיך</span><br><span>כבודו</span></h1>
       <p class="tagline">כל אחד ממשיך מאיפה שהקודם עצר, ורואה רק את הקצה שלו. בסוף חושפים הכל, וצוחקים.</p>
     </div>
     <div class="mascot" data-mascot></div>
@@ -149,6 +149,7 @@
   <div class="turn-head"><span class="chip" id="w-round"></span><span class="dots" id="w-dots"></span></div>
   <p class="hint" id="w-hint"></p>
 
+  <div class="paper" id="w-paper">
   <div class="prev" id="w-prev">
     <div class="prev-face" data-mascot></div>
     <div class="bubble">
@@ -165,6 +166,7 @@
   <div class="meta">
     <span id="w-count"></span>
     <span id="w-nextwrap">הבא יראה רק: <b id="w-next"></b></span>
+  </div>
   </div>
   <button class="btn primary wide big" id="w-send" type="button">ימשיך כבודו!</button>
 </section>
@@ -231,6 +233,17 @@
 </section>
 
 </main>
+
+<div class="stage" id="stage" hidden aria-hidden="true">
+  <div class="curtain c-r"></div>
+  <div class="curtain c-l"></div>
+  <div class="stage-card">
+    <div class="stage-face" data-mascot></div>
+    <p class="stage-big" id="stage-big"></p>
+    <p class="stage-sub" id="stage-sub"></p>
+  </div>
+</div>
+<div class="confetti" id="confetti" aria-hidden="true"></div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

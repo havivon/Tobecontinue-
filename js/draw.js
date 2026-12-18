@@ -3,7 +3,7 @@
 
 export const W = 600;
 export const H = 800;
-export const S = 160; // גובה הפס שעובר לשחקן הבא (20%)
+export const S = 240; // גובה החלק שעובר לשחקן הבא: 30% מהלוח
 export const PEN = ['#1d1a16', '#ff4632', '#2a4bd7', '#12a150', '#ffc400', '#ff8a00', '#8b5e3c', '#e8368f'];
 export const SIZES = [4, 10, 24];
 
@@ -97,10 +97,11 @@ export class Pad {
   }
 
   resize(force) {
-    const r = this.cv.getBoundingClientRect();
-    if (!r.width) return;
+    // clientWidth ולא getBoundingClientRect: הלוח נכנס עם אנימציה (סיבוב והזזה), והרוחב האמיתי לא משתנה בה
+    const cssW = this.cv.clientWidth;
+    if (!cssW) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-    const w = Math.round(r.width * dpr), h = Math.round(w * H / W);
+    const w = Math.round(cssW * dpr), h = Math.round(w * H / W);
     if (!force && w === this.cv.width && h === this.cv.height) return;
     for (const c of [this.cv, this.layer, this.work, this.tailLayer]) { c.width = w; c.height = h; }
     this.k = w / W;
