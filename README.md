@@ -2,7 +2,9 @@
 
 משחק מסירות מצחיק לחבורה: כל אחד ממשיך מאיפה שהקודם עצר, ורואה רק את הקצה שלו. בסוף חושפים הכל, וצוחקים.
 
-**לשחק עכשיו: https://havivon.github.io/Tobecontinue-/**
+**לשחק עכשיו: https://havivon.github.io/Havivons-apps/web/yamshich-kvodo/**
+
+המשחק באתר האפליקציות: https://havivon.github.io/Havivons-apps/app.html?id=yamshich-kvodo
 
 ## איך משחקים
 
