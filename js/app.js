@@ -1,6 +1,6 @@
 import { rpc } from './api.js';
 import { COLORS, OPENERS, WAIT_LINES, HINTS, MASCOT, avatarSVG } from './content.js';
-import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './draw.js';
+import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, renderCombined } from './draw.js';
 
 {
   const $ = (id) => document.getElementById(id);
@@ -499,17 +499,15 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
     const pr = G.prompt;
     const pos = position(pr.round, room.total_rounds);
     $('d-round').textContent = `סבב ${pr.round + 1} מתוך ${room.total_rounds}`;
-    $('d-hint').textContent = HINTS.draw[pos];
-    const tail = pr.tail ? parseStrokes(pr.tail) : [];
-    $('d-top').hidden = pr.round === 0;
-    $('d-top-label').textContent = tail.length ? 'מכאן ממשיכים' : 'הפס ריק. תפתיעו!';
-    $('d-bottom').hidden = pos === 'last';
+    const tail = pr.tail ? readTail(pr.tail) : null;
+    const empty = pr.round > 0 && !tail?.strokes.length;
+    $('d-hint').textContent = empty ? HINTS.draw.empty : HINTS.draw[pos];
     const d = store.get('yk.draft');
     const strokes = d?.key === draftKey() ? parseStrokes(d.strokes) : [];
     const prev = G.pad;
     if (prev) prev.destroy();
     G.pad = new Pad($('d-canvas'), {
-      tail: tail.length ? tail : null,
+      tail: tail?.strokes.length ? tail : null,
       strokes,
       onChange: () => store.set('yk.draft', { key: draftKey(), strokes: G.pad.strokes }),
     });
@@ -524,7 +522,7 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
     G.sending = true;
     $('d-send').disabled = true;
     try {
-      await rpc('yk_submit', { ...sess(), p_content: JSON.stringify(strokes), p_tail: JSON.stringify(tailOf(strokes)) });
+      await rpc('yk_submit', { ...sess(), p_content: JSON.stringify(strokes), p_tail: JSON.stringify(tailOf(strokes, randomStrip())) });
       G.prompt.submitted = true;
       store.del('yk.draft');
       await handOff($('d-wrap'));
@@ -685,7 +683,7 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
 
   function combined(c) {
     if (!G.images[c.chain]) {
-      const segs = c.entries.map((e) => ({ skipped: e.skipped, strokes: parseStrokes(e.content), e }));
+      const segs = c.entries.map((e) => ({ skipped: e.skipped, strokes: parseStrokes(e.content), strip: readTail(e.tail).s, e }));
       const out = renderCombined(segs, 1);
       out.url = out.canvas.toDataURL('image/png');
       G.images[c.chain] = out;
@@ -710,7 +708,7 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
   // גובה החלק הגלוי של ציור, עד הקטע האחרון שנחשף (ביחידות של הלוח)
   function visibleH(c, shown) {
     const n = c.entries.slice(0, shown).filter((e) => !e.skipped).length;
-    return n ? H + (n - 1) * (H - S) : H;
+    return n ? combined(c).offsets[n - 1] + H : H;
   }
 
   // מציג רק את החלק העליון של הציור. from: הגובה הקודם, כדי "לגלול" את הציור למטה כמו מגילה
@@ -867,7 +865,6 @@ import { Pad, PEN, SIZES, H, S, parseStrokes, tailOf, renderCombined } from './d
   function init() {
     for (const el of document.querySelectorAll('[data-mascot]')) el.innerHTML = MASCOT;
     for (const el of document.querySelectorAll('.prev-face svg, .wait-face svg, .stage-face svg')) el.setAttribute('aria-hidden', 'true');
-    $('d-wrap').style.setProperty('--strip', `${(S / H) * 100}%`);
     $('nm').value = store.get('yk.name') || '';
     const fromUrl = (new URLSearchParams(location.search).get('r') || location.hash.slice(1)).replace(/\D/g, '').slice(0, 6);
     if (fromUrl) $('jc').value = fromUrl;
