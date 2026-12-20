@@ -2,7 +2,7 @@
 // כל רובוט הוא שחקן רגיל בחדר (הצטרף עם yk_join ויש לו טוקן משלו). הדף שומר אותם מחוברים,
 // ובכל תור "חושב" כמה שניות ושולח בשמם המשך לסיפור, או ציור שממשיך את הקווים שקיבלו (botbrain.js).
 import { rpc } from './api.js';
-import { readTail, tailOf, randomStrip } from './draw.js';
+import { readTail, tailOf } from './draw.js';
 import { botText, botDrawing, thinkMs } from './botbrain.js';
 
 const NAMES = ['בוטי', 'רובי', 'ביפי', 'צ׳יפי', 'זומבי', 'טוסטר', 'מברג', 'פיקסל', 'בורג', 'קפקף', 'מיקסר'];
@@ -97,7 +97,7 @@ async function act(code, b) {
       body = { p_content: text, p_tail: null };
     } else {
       const strokes = botDrawing({ tail: pr.tail ? readTail(pr.tail) : null, round: pr.round, last });
-      body = { p_content: JSON.stringify(strokes), p_tail: JSON.stringify(tailOf(strokes, randomStrip())) };
+      body = { p_content: JSON.stringify(strokes), p_tail: JSON.stringify(tailOf(strokes)) };
     }
     due[b.token] = { key, body, at: Date.now() + thinkMs(st.room.mode, body.p_content) };
     return;

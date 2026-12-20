@@ -1,7 +1,7 @@
 import { rpc } from './api.js';
 import { COLORS, OPENERS, WAIT_LINES, HINTS, MASCOT, avatarSVG } from './content.js';
 import { loadBots, addBot, removeBots, forgetBots, botIds, botCount } from './bots.js';
-import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, renderCombined } from './draw.js';
+import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, renderCombined } from './draw.js';
 
 {
   const $ = (id) => document.getElementById(id);
@@ -404,7 +404,7 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
       } else {
         const last = pr.round >= room.total_rounds - 1;
         const sub = last
-          ? (draw ? 'מסיימים את הציור. תנו לו רגליים!' : 'סוגרים את הסיפור. תנו לו סוף!')
+          ? (draw ? 'מסיימים את הציור. תנו לו סוף!' : 'סוגרים את הסיפור. תנו לו סוף!')
           : `מתוך ${room.total_rounds}. קיבלתם ${draw ? 'ציור' : 'סיפור'} של מישהו אחר.`;
         stage('round', { big: last ? 'סבב אחרון!' : `סבב ${pr.round + 1}`, sub }, atCover, atOpen);
       }
@@ -552,7 +552,7 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
     G.sending = true;
     $('d-send').disabled = true;
     try {
-      await rpc('yk_submit', { ...sess(), p_content: JSON.stringify(strokes), p_tail: JSON.stringify(tailOf(strokes, randomStrip())) });
+      await rpc('yk_submit', { ...sess(), p_content: JSON.stringify(strokes), p_tail: JSON.stringify(tailOf(strokes)) });
       G.prompt.submitted = true;
       store.del('yk.draft');
       await handOff($('d-wrap'));
@@ -713,7 +713,7 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
 
   function combined(c) {
     if (!G.images[c.chain]) {
-      const segs = c.entries.map((e) => ({ skipped: e.skipped, strokes: parseStrokes(e.content), strip: readTail(e.tail).s, e }));
+      const segs = c.entries.map((e) => { const t = readTail(e.tail); return { skipped: e.skipped, strokes: parseStrokes(e.content), strip: t.s, end: t.b, e }; });
       const out = renderCombined(segs, 1);
       out.url = out.canvas.toDataURL('image/png');
       G.images[c.chain] = out;
@@ -738,7 +738,7 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
   // גובה החלק הגלוי של ציור, עד הקטע האחרון שנחשף (ביחידות של הלוח)
   function visibleH(c, shown) {
     const n = c.entries.slice(0, shown).filter((e) => !e.skipped).length;
-    return n ? combined(c).offsets[n - 1] + H : H;
+    return n ? combined(c).bottoms[n - 1] : H;
   }
 
   // מציג רק את החלק העליון של הציור. from: הגובה הקודם, כדי "לגלול" את הציור למטה כמו מגילה

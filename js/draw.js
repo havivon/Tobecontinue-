@@ -3,11 +3,11 @@
 
 export const W = 600;
 export const H = 800;
-// גובה הקצה שעובר לשחקן הבא: מוגרל בכל מסירה, בין 5% ל-10% מגובה הלוח
-export const MIN_S = 40;
-export const MAX_S = 80;
-const LEGACY_S = 240; // משחקים שהתחילו לפני השינוי: 30% קבוע
-export const randomStrip = () => MIN_S + Math.floor(Math.random() * (MAX_S - MIN_S + 1));
+// מה שעובר לשחקן הבא: מוצאים את הנקודה הכי נמוכה שציירו בה משהו (לא חייבים לצייר עד סוף הדף),
+// ולוקחים משם למעלה בערך 20% מגובה הציור. הפס הזה מוצג בראש הלוח של הבא בתור.
+const SHARE = 0.2;
+const MIN_S = 40;
+const LEGACY_S = 240; // משחקים ישנים: 30% קבוע מתחתית הדף
 export const PEN = ['#1d1a16', '#ff4632', '#2a4bd7', '#12a150', '#ffc400', '#ff8a00', '#8b5e3c', '#e8368f'];
 export const SIZES = [4, 10, 24];
 
@@ -57,22 +57,49 @@ export function drawStrokes(ctx, strokes, dy = 0) {
   ctx.globalCompositeOperation = 'source-over';
 }
 
-// הקווים שנוגעים בקצה התחתון: רק אותם השחקן הבא יראה.
-// הגובה של הקצה נשמר כאיבר הראשון במערך, כדי שגם הלוח הבא וגם החשיפה ידעו איפה חתכו.
-export function tailOf(strokes, s) {
-  return [s, ...strokes.filter(([, w, , p]) => {
-    for (let i = 1; i < p.length; i += 2) if (p[i] >= H - s - w) return true;
+// גבולות הציור (בלי מחק): איפה מתחיל ואיפה נגמר, כולל עובי הקו
+export function extent(strokes) {
+  let top = Infinity, bottom = -Infinity;
+  for (const [, w, e, p] of strokes) {
+    if (e) continue;
+    for (let i = 1; i < p.length; i += 2) {
+      top = Math.min(top, p[i] - w / 2);
+      bottom = Math.max(bottom, p[i] + w / 2);
+    }
+  }
+  if (bottom < top) return null;
+  return { top: Math.max(top, 0), bottom: Math.min(bottom, H) };
+}
+
+// הקצה שעובר הלאה: [s, b, ...קווים]. b: איפה הציור נגמר. s: כמה מעליו רואים.
+// נשמרים רק הקווים שעוברים בפס הזה.
+export function tailOf(strokes) {
+  const ex = extent(strokes);
+  if (!ex) return [MIN_S, MIN_S];
+  const b = Math.round(Math.max(ex.bottom, MIN_S));
+  const s = Math.round(Math.min(Math.max((ex.bottom - ex.top) * SHARE, MIN_S), b));
+  const lo = b - s;
+  return [s, b, ...strokes.filter(([, w, , p]) => {
+    if (p.length <= 2) return p[1] + w >= lo && p[1] - w <= b;
+    for (let i = 3; i < p.length; i += 2) {
+      if (Math.max(p[i - 2], p[i]) + w >= lo && Math.min(p[i - 2], p[i]) - w <= b) return true;
+    }
     return false;
   })];
 }
 
+// קורא קצה בכל הפורמטים: [s, b, ...] (עכשיו), [s, ...] (קצה מתחתית הדף), או רק קווים (הכי ישן)
 export function readTail(src) {
   let a;
   try { a = typeof src === 'string' ? JSON.parse(src || '[]') : src; } catch { a = []; }
   if (!Array.isArray(a)) a = [];
-  const n = +a[0];
-  const s = typeof a[0] === 'number' && n >= 10 && n <= 400 ? Math.round(n) : LEGACY_S;
-  return { s, strokes: parseStrokes(a) };
+  const n = +a[0], m = +a[1];
+  let s = LEGACY_S, b = H;
+  if (typeof a[0] === 'number' && n >= 10 && n <= 400) {
+    s = Math.round(n);
+    if (typeof a[1] === 'number' && m >= s && m <= H + 8) b = Math.round(m);
+  }
+  return { s, b, strokes: parseStrokes(a) };
 }
 
 export class Pad {
@@ -122,12 +149,12 @@ export class Pad {
     const tc = this.tailLayer.getContext('2d');
     tc.setTransform(this.k, 0, 0, this.k, 0, 0);
     if (this.tail) {
-      const { s, strokes } = this.tail;
+      const { s, b, strokes } = this.tail;
       tc.save();
       tc.beginPath();
       tc.rect(0, 0, W, s);
       tc.clip();
-      drawStrokes(tc, strokes, -(H - s));
+      drawStrokes(tc, strokes, -(b - s));
       tc.restore();
     }
     this.commit();
@@ -214,13 +241,17 @@ export class Pad {
   }
 }
 
-// מחבר את כל הקטעים של שרשרת אחת: כל קטע חדש מתחיל על הקצה התחתון של הקודם (strip: הגובה שלו).
-// קטע שדילגו עליו לא תופס מקום, כי השחקן שאחריו ראה את הקצה של הקטע שלפניו.
+// מחבר את כל הקטעים של שרשרת אחת: כל קטע מתחיל בדיוק בגובה של הפס שהשחקן ראה מהקטע הקודם
+// (strip: גובה הפס, end: איפה הציור הקודם נגמר). קטע שדילגו עליו לא תופס מקום,
+// כי השחקן שאחריו ראה את הקצה של הקטע שלפניו.
+const PAD = 36;
 export function renderCombined(segments, scale = 1) {
   const live = segments.filter((s) => !s.skipped);
   const offsets = [0];
-  for (let i = 1; i < live.length; i++) offsets.push(offsets[i - 1] + H - live[i - 1].strip);
-  const totalH = offsets[offsets.length - 1] + H;
+  for (let i = 1; i < live.length; i++) offsets.push(offsets[i - 1] + live[i - 1].end - live[i - 1].strip);
+  // כמה מכל קטע מציגים כשהוא האחרון שנחשף: עד הסוף שלו, עם קצת אוויר
+  const bottoms = live.map((s, i) => offsets[i] + Math.min(H, s.end + PAD));
+  const totalH = live.length ? Math.max(...bottoms) : H;
   const cv = document.createElement('canvas');
   cv.width = Math.round(W * scale);
   cv.height = Math.round(totalH * scale);
@@ -238,5 +269,5 @@ export function renderCombined(segments, scale = 1) {
     drawStrokes(lc, s.strokes);
     ctx.drawImage(layer, 0, Math.round(offsets[i] * scale));
   });
-  return { canvas: cv, totalH, offsets, live };
+  return { canvas: cv, totalH, offsets, bottoms, live };
 }
