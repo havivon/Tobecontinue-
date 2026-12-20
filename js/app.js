@@ -106,21 +106,21 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
       el.hidden = false;
       void el.offsetWidth;
       el.classList.add('in');
-      await sleep(kind === 'reveal' ? 560 : 280);
+      await sleep(kind === 'reveal' ? 760 : 380);
       atCover?.();
       if (steps) {
-        await sleep(380);
+        await sleep(510);
         for (let i = 1; i < steps.length; i++) {
           $('stage-big').textContent = steps[i];
           restartAnim($('stage-big'));
-          await sleep(i === steps.length - 1 ? 620 : 380);
+          await sleep(i === steps.length - 1 ? 840 : 510);
         }
       } else {
-        await sleep(kind === 'reveal' ? 1150 : 850);
+        await sleep(kind === 'reveal' ? 1550 : 1150);
       }
       el.classList.add('out');
       atOpen?.();
-      await sleep(kind === 'reveal' ? 800 : 400);
+      await sleep(kind === 'reveal' ? 1080 : 540);
     } finally {
       el.hidden = true;
       el.className = 'stage';
@@ -136,7 +136,7 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
       { transform: 'none' },
       { transform: 'translateX(24px) rotate(3deg)', offset: 0.2 },
       { transform: 'translateX(-125vw) rotate(-16deg)' },
-    ], { duration: 560, easing: 'cubic-bezier(.5, 0, .75, .25)', fill: 'forwards' });
+    ], { duration: 760, easing: 'cubic-bezier(.5, 0, .75, .25)', fill: 'forwards' });
     try { await a.finished; } catch { /* cancelled */ }
     return a;
   }
@@ -147,9 +147,9 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
     const r = Math.random;
     $('confetti').innerHTML = Array.from({ length: 80 }, () =>
       `<i style="left:${(r() * 100).toFixed(1)}%;background:${pick(cols)};--dx:${((r() - 0.5) * 40).toFixed(1)}vw;` +
-      `--rot:${Math.round(r() * 1080 - 540)}deg;--d:${(r() * 0.5).toFixed(2)}s;--t:${(2.2 + r() * 1.6).toFixed(2)}s;--w:${6 + Math.round(r() * 7)}px"></i>`).join('');
+      `--rot:${Math.round(r() * 1080 - 540)}deg;--d:${(r() * 0.65).toFixed(2)}s;--t:${(2.9 + r() * 2.1).toFixed(2)}s;--w:${6 + Math.round(r() * 7)}px"></i>`).join('');
     clearTimeout(confetti.t);
-    confetti.t = setTimeout(() => { $('confetti').innerHTML = ''; }, 4600);
+    confetti.t = setTimeout(() => { $('confetti').innerHTML = ''; }, 6200);
   }
 
   const sess = () => ({ p_code: G.session.code, p_token: G.session.token });
@@ -682,7 +682,7 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
     const shown = Math.min(G.shown[c.chain], total);
     const visible = c.entries.slice(0, shown);
     const count = visible.slice(Math.min(fresh, shown)).reduce((n, e) => n + (e.skipped ? 1 : e.content.split(' ').length), 0);
-    const step = Math.max(22, Math.min(70, Math.round(1600 / Math.max(count, 1))));
+    const step = Math.max(30, Math.min(95, Math.round(2200 / Math.max(count, 1))));
     let k = 0;
     const segs = visible.map((e, idx) => {
       const isFresh = idx >= fresh;
@@ -699,7 +699,7 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
     const more = shown < total;
     return `<article class="card story${enter ? ' enter' : ''}" data-chain="${c.chain}" style="--i:${i}">
       <h3>סיפור ${i + 1} <small>נפתח על ידי ${esc(c.entries[0]?.player)} · ${total} קטעים</small></h3>
-      <p class="story-text" style="--step:${step}ms;--base:${enter ? i * 110 + 350 : 0}ms">${segs}</p>
+      <p class="story-text" style="--step:${step}ms;--base:${enter ? i * 150 + 470 : 0}ms">${segs}</p>
       <div class="share-row">
         ${more ? `<button class="btn primary small" type="button" data-act="more">ימשיך כבודו (${shown}/${total})</button><button class="btn small" type="button" data-act="all">הכל</button>` : ''}
         <button class="btn small" type="button" data-act="copy">העתקת הסיפור</button>
@@ -753,7 +753,7 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
     if (from && from < vis && !REDUCED && win.animate) {
       const w = win.offsetWidth;
       win.animate([{ height: `${(w * from) / 600}px` }, { height: `${(w * vis) / 600}px` }],
-        { duration: 800, easing: 'cubic-bezier(.3, .7, .2, 1)' });
+        { duration: 1080, easing: 'cubic-bezier(.3, .7, .2, 1)' });
     }
   }
 
