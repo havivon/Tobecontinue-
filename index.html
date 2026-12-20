@@ -47,6 +47,7 @@
         <button class="btn blue" id="b-join" type="submit">הצטרפות</button>
       </div>
       <p class="err" id="home-err" role="alert"></p>
+      <button class="btn small wide" id="b-solo" type="button">משחק בדיקה לבד, מול רובוטים</button>
     </form>
 
     <div class="modes">
@@ -61,7 +62,7 @@
       </article>
       <article class="mode-card">
         <h2>משחק ציור</h2>
-        <p>כל אחד מצייר חלק. הבא רואה רק את הפס התחתון וממשיך את הקווים. בסוף, יצור אחד מחובר.</p>
+        <p>כל אחד מצייר חלק. הבא רואה רק קצה קטן מהתחתית וממשיך את הקווים. בסוף, יצור אחד מחובר.</p>
         <svg class="demo-draw" viewBox="0 0 240 150" aria-hidden="true">
           <g fill="none" stroke="#1d1a16" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
             <path d="M40 40 L48 14 L60 32 M100 32 L112 14 L120 40" />
@@ -87,7 +88,7 @@
     <ol class="steps">
       <li><b>פותחים חדר</b> ושולחים לחברים את הקוד. כל אחד נכנס מהטלפון שלו, בלי הרשמה.</li>
       <li><b>כולם מתחילים יחד.</b> כל אחד פותח סיפור או ציור, ואז מעבירים: כל סבב אתם ממשיכים יצירה של מישהו אחר.</li>
-      <li><b>רואים רק את הקצה:</b> שלוש מילים אחרונות, או הפס התחתון של הציור. אין לכם מושג מה היה לפני.</li>
+      <li><b>רואים רק את הקצה:</b> שלוש מילים אחרונות, או קצה קטן מתחתית הציור. אין לכם מושג מה היה לפני.</li>
       <li><b>חושפים הכל</b> בסוף, קוראים בקול ומנסים לא ליפול מהכיסא.</li>
     </ol>
     <p class="foot">לפחות 2 שחקנים, עד 12. בלי הרשמה ובלי פרסומות.</p>
@@ -119,7 +120,7 @@
       </button>
       <button class="mode-opt" type="button" data-mode="draw" id="m-draw">
         <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 6 l12 12 l-24 24 h-12 v-12z" fill="#ffc400" stroke="#1d1a16" stroke-width="3" stroke-linejoin="round"/><path d="M26 10 l12 12" stroke="#1d1a16" stroke-width="3"/><path d="M6 30 l12 12" stroke="#1d1a16" stroke-width="3"/></svg>
-        <span><b>ציור</b><small>ממשיכים ציור מהפס התחתון</small></span>
+        <span><b>ציור</b><small>ממשיכים ציור מקצה קטן</small></span>
       </button>
     </div>
     <div class="set-row">
@@ -140,6 +141,10 @@
     </div>
   </div>
 
+  <div class="bot-row" id="l-bots">
+    <button class="btn small" id="l-bot" type="button">+ שחקן בדיקה (רובוט)</button>
+    <button class="btn small" id="l-unbot" type="button">הסרת הרובוטים</button>
+  </div>
   <button class="btn primary wide big" id="l-start" type="button">מתחילים!</button>
   <p class="center muted" id="l-wait">מחכים שהמארח יתחיל את המשחק...</p>
 </section>

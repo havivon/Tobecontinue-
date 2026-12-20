@@ -65,6 +65,8 @@ main { padding: 0 16px 48px; }
 .btn.small { min-height: 44px; font-size: 16px; padding: 0 16px; }
 .btn.big { min-height: 62px; font-size: 22px; }
 .btn.wide { width: 100%; }
+#b-solo { margin-top: 6px; }
+.bot-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 4px 0 14px; }
 .link { background: none; border: 0; padding: 8px 4px; font-weight: 700; text-decoration: underline; cursor: pointer; min-height: 44px; }
 
 .field {

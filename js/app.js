@@ -1,5 +1,6 @@
 import { rpc } from './api.js';
 import { COLORS, OPENERS, WAIT_LINES, HINTS, MASCOT, avatarSVG } from './content.js';
+import { loadBots, addBot, removeBots, forgetBots, botIds, botCount } from './bots.js';
 import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, renderCombined } from './draw.js';
 
 {
@@ -221,6 +222,7 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
   function enterRoom(res) {
     G.session = { code: res.code, token: res.token };
     store.set('yk.session', G.session);
+    loadBots(res.code);
     history.replaceState(null, '', '?r=' + res.code);
     G.turnKey = ''; G.resultsGame = 0; G.stayInReveal = false;
     poll();
@@ -234,6 +236,28 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
     try { enterRoom(await rpc('yk_create_room', { p_name: name, p_mode: 'words' })); }
     catch (e) { $('home-err').textContent = e.message; }
     finally { $('b-create').disabled = false; }
+  }
+
+  // משחק בדיקה: פותחים חדר ומוסיפים שני רובוטים שמשחקים מהטלפון הזה
+  async function soloGame() {
+    $('home-err').textContent = '';
+    const name = $('nm').value.trim() || 'אני';
+    store.set('yk.name', name);
+    $('b-solo').disabled = true;
+    try {
+      const res = await rpc('yk_create_room', { p_name: name, p_mode: 'words' });
+      enterRoom(res);
+      await addBot(res.code);
+      await addBot(res.code);
+      poll();
+    } catch (e) { $('home-err').textContent = e.message; }
+    finally { $('b-solo').disabled = false; }
+  }
+
+  async function addTestPlayer() {
+    $('l-bot').disabled = true;
+    try { await addBot(G.session.code); poll(); } catch (e) { toast(e.message); }
+    finally { $('l-bot').disabled = false; }
   }
 
   async function joinRoom(ev) {
@@ -254,6 +278,7 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
   function leaveLocal(msg) {
     clearTimeout(G.pollT);
     store.del('yk.session');
+    forgetBots();
     G.session = null; G.st = null; G.turnKey = ''; G.resultsGame = 0; G.stayInReveal = false; G.lobbyIds = null;
     if (G.pad) { G.pad.destroy(); G.pad = null; }
     history.replaceState(null, '', location.pathname);
@@ -267,6 +292,7 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
     const playing = G.st?.room.status === 'playing';
     const ok = await ask(playing ? 'לצאת באמצע המשחק? החברים ימשיכו בלעדיכם.' : 'לצאת מהחדר?', 'יציאה', 'נשארים');
     if (!ok) return;
+    await removeBots();
     try { await rpc('yk_leave', sess()); } catch { /* leaving anyway */ }
     leaveLocal();
   }
@@ -277,6 +303,7 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
     const tags = [];
     if (p.host) tags.push('מארח');
     if (p.id === G.st.me) tags.push('זה אתם');
+    if (botIds().has(p.id)) tags.push('רובוט בדיקה');
     return `<li class="${p.online ? '' : 'off'} ${extra}">${avatarSVG(p.color, 38)}<span class="nm">${esc(p.name)}${tags.length ? `<small>${tags.join(' · ')}</small>` : ''}</span></li>`;
   }
 
@@ -308,6 +335,9 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
 
     $('l-start').hidden = !host;
     $('l-wait').hidden = host;
+    $('l-bots').hidden = !host;
+    $('l-bot').hidden = n >= 12;
+    $('l-unbot').hidden = !botCount();
     $('l-start').disabled = n < 2;
     $('l-start').textContent = n < 2 ? 'מחכים לעוד שחקן לפחות...' : 'מתחילים!';
   }
@@ -787,6 +817,9 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
 
   function bind() {
     $('b-create').addEventListener('click', createRoom);
+    $('b-solo').addEventListener('click', soloGame);
+    $('l-bot').addEventListener('click', addTestPlayer);
+    $('l-unbot').addEventListener('click', async () => { await removeBots(); poll(); });
     $('f-home').addEventListener('submit', joinRoom);
     $('jc').addEventListener('input', () => { $('jc').value = $('jc').value.replace(/\D/g, '').slice(0, 6); });
     $('bar-leave').addEventListener('click', leaveRoom);
@@ -871,6 +904,7 @@ import { Pad, PEN, SIZES, H, parseStrokes, tailOf, readTail, randomStrip, render
     bind();
     if (G.session && (!fromUrl || fromUrl === G.session.code)) {
       toast('חוזרים לחדר...');
+      loadBots(G.session.code);
       poll();
     } else {
       G.session = null; // נשמר באחסון עד שמצטרפים לחדר אחר
